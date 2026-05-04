@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lunch Mastermind</title>
+  
+  <!-- Load React, ReactDOM, Babel, and Tailwind CSS -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Inline SVG Icons
+    const Heart = ({ className }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>);
+    const RefreshCw = ({ className }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>);
+    const CheckCircle = ({ className }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>);
+    const Home = ({ className }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>);
+    const ChefHat = ({ className, strokeWidth = 2 }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/><line x1="6" x2="18" y1="17" y2="17"/></svg>);
+    const User = ({ className, strokeWidth = 2 }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>);
+    const Utensils = ({ className }) => (<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>);
+
+    // Added custom image files instead of emojis!
+    const ITEMS = [
+      { id: 'burger', name: 'a hamburger', img: 'hamburger_1.png', color: 'bg-orange-500', textColor: 'text-orange-500' },
+      { id: '2burgers', name: 'two hamburgers', img: 'hamburger_2.png', color: 'bg-amber-500', textColor: 'text-amber-500' },
+      { id: 'hotdog', name: 'a hot dog', img: 'hotdog_1.png', color: 'bg-red-500', textColor: 'text-red-500' },
+      { id: '2hotdogs', name: 'two hot dogs', img: 'hotdog_2.png', color: 'bg-rose-500', textColor: 'text-rose-500' },
+      { id: 'milk', name: 'milk', img: 'milk.png', color: 'bg-blue-500', textColor: 'text-blue-500' },
+      { id: 'juice', name: 'juice', img: 'juice.png', color: 'bg-yellow-400', textColor: 'text-yellow-400' },
+      { id: 'water', name: 'water', img: 'water.png', color: 'bg-cyan-400', textColor: 'text-cyan-400' },
+      { id: 'icecream', name: 'ice cream', img: 'icecream.png', color: 'bg-pink-500', textColor: 'text-pink-500' },
+    ];
+
+    const DIFFICULTIES = {
+      Easy: { length: 3 },
+      Average: { length: 4 },
+      Hard: { length: 6 }
+    };
+
+    const MAX_LIVES = 5;
+
+    // Fixed Audio Bug so clicking Serve multiple times doesn't crash the browser
+    let audioCtx = null;
+    const playSound = (type) => {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        
+        if (!audioCtx) {
+          audioCtx = new AudioContext();
+        }
+        
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'correct') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.1);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.linearRampToValueAtTime(0, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.linearRampToValueAtTime(100, now + 0.2);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.linearRampToValueAtTime(0, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        } else if (type === 'pop') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(400, now);
+          osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      } catch (e) {
+        // Audio error silent catch
+      }
+    };
+
+    // Splat SVG Graphic
+    const Splat = ({ colorClass }) => (
+      <svg viewBox="0 0 100 100" className={`absolute w-[120%] h-[120%] opacity-40 bg-transparent ${colorClass}`} style={{ fill: 'currentColor', zIndex: 0, pointerEvents: 'none' }}>
+        <path d="M 46.5 13.5 C 38.5 10 32 15 28 20 C 23.5 25.5 15 23 11 29 C 6.5 35.5 10 43.5 7.5 50.5 C 5 58 6.5 67 13 72 C 20.5 78 27.5 73.5 33.5 79.5 C 39.5 85.5 50 89 57.5 84.5 C 65.5 80 67.5 72 73.5 67 C 80 61.5 89 61 91.5 53.5 C 94 45.5 87 39.5 85 32 C 82.5 24 87 15.5 80.5 10.5 C 74 5 65.5 10.5 58.5 10 C 51.5 9.5 46.5 13.5 46.5 13.5 Z" />
+      </svg>
+    );
+
+    function App() {
+      const [appState, setAppState] = useState('menu'); // 'menu' | 'playing'
+      const [difficulty, setDifficulty] = useState('Easy');
+      
+      const [currentRoundItems, setCurrentRoundItems] = useState([]); 
+      const [secretCode, setSecretCode] = useState([]);
+      const [currentGuess, setCurrentGuess] = useState([]);
+      const [lockedSlots, setLockedSlots] = useState([]); 
+      const [splats, setSplats] = useState([]); 
+      const [knownWrong, setKnownWrong] = useState([]); 
+      const [shakingSlot, setShakingSlot] = useState(null); 
+      const [history, setHistory] = useState([]);
+      const [lives, setLives] = useState(MAX_LIVES);
+      const [gameState, setGameState] = useState('playing'); // 'playing', 'won', 'lost'
+
+      const startGame = (level) => {
+        setDifficulty(level);
+        const config = DIFFICULTIES[level];
+        
+        const burgerVariant = Math.random() > 0.5 ? 'burger' : '2burgers';
+        const hotdogVariant = Math.random() > 0.5 ? 'hotdog' : '2hotdogs';
+        
+        const availableItemsPool = ITEMS.filter(item => {
+          if (item.id === 'burger' || item.id === '2burgers') return item.id === burgerVariant;
+          if (item.id === 'hotdog' || item.id === '2hotdogs') return item.id === hotdogVariant;
+          return true;
+        });
+        
+        const selectedItemsForRound = availableItemsPool.sort(() => Math.random() - 0.5).slice(0, config.length);
+        const shuffledSecret = [...selectedItemsForRound].sort(() => Math.random() - 0.5);
+        
+        setCurrentRoundItems(selectedItemsForRound);
+        setSecretCode(shuffledSecret);
+        setCurrentGuess(Array(config.length).fill(null));
+        setLockedSlots(Array(config.length).fill(null));
+        setSplats(Array(config.length).fill(null));
+        setKnownWrong(Array.from({ length: config.length }, () => []));
+        setShakingSlot(null);
+        setHistory([]);
+        setLives(MAX_LIVES);
+        setGameState('playing');
+        setAppState('playing');
+      };
+
+      const handleShelfItemClick = (item) => {
+        if (gameState !== 'playing') return;
+        if (currentGuess.some(guess => guess && guess.id === item.id)) return;
+        
+        const emptyIndex = currentGuess.indexOf(null);
+        if (emptyIndex !== -1) {
+          if (knownWrong[emptyIndex] && knownWrong[emptyIndex].includes(item.id)) {
+            setShakingSlot(emptyIndex);
+            playSound('wrong');
+            setTimeout(() => setShakingSlot(null), 400);
+            return;
+          }
+
+          playSound('pop');
+          const newGuess = [...currentGuess];
+          newGuess[emptyIndex] = item;
+          setCurrentGuess(newGuess);
+        }
+      };
+
+      const handleRemoveGuessItem = (index) => {
+        if (gameState !== 'playing') return;
+        if (lockedSlots[index]) return; 
+        
+        const newGuess = [...currentGuess];
+        newGuess[index] = null;
+        setCurrentGuess(newGuess);
+      };
+
+      const clearCurrentGuess = () => {
+        if (gameState !== 'playing') return;
+        setCurrentGuess([...lockedSlots]);
+      };
+
+      const checkGuess = () => {
+        if (currentGuess.includes(null) || gameState !== 'playing') return;
+
+        const config = DIFFICULTIES[difficulty];
+        let exactMatches = 0;
+        let partialMatches = 0;
+        
+        const secretCopy = [...secretCode];
+        const guessCopy = [...currentGuess];
+        const newLocked = [...lockedSlots];
+        const newSplats = [...splats];
+        const newKnownWrong = knownWrong.map(arr => [...arr]); 
+
+        for (let i = 0; i < config.length; i++) {
+          if (guessCopy[i] && guessCopy[i].id === secretCopy[i].id) {
+            exactMatches++;
+            newLocked[i] = guessCopy[i]; 
+            newSplats[i] = null; 
+            guessCopy[i] = null;
+            secretCopy[i] = null;
+          } else if (guessCopy[i]) {
+            if (!newKnownWrong[i].includes(currentGuess[i].id)) {
+              newKnownWrong[i].push(currentGuess[i].id);
+            }
+          }
+        }
+
+        for (let i = 0; i < config.length; i++) {
+          if (guessCopy[i] !== null) {
+            const matchIndex = secretCopy.findIndex(s => s !== null && s.id === guessCopy[i].id);
+            if (matchIndex !== -1) {
+              partialMatches++;
+              secretCopy[matchIndex] = null;
+            }
+            newSplats[i] = currentGuess[i].textColor; 
+          }
+        }
+
+        if (exactMatches > 0) {
+          playSound('correct');
+        } else {
+          playSound('wrong');
+        }
+
+        setHistory([...history, { guess: [...currentGuess], exact: exactMatches, partial: partialMatches }]);
+        setLockedSlots(newLocked);
+        setSplats(newSplats);
+        setKnownWrong(newKnownWrong);
+        
+        if (exactMatches === config.length) {
+          setGameState('won');
+          setCurrentGuess(newLocked);
+        } else {
+          const newLives = lives - 1;
+          setLives(newLives);
+          if (newLives === 0) {
+            setGameState('lost');
+          } else {
+            setCurrentGuess(newLocked);
+          }
+        }
+      };
+
+      if (appState === 'menu') {
+        return (
+          <div className="h-screen w-screen bg-[#fdfbf7] flex flex-col items-center justify-center font-sans select-none p-4 tablecloth-bg overflow-hidden">
+            <style>{`
+              .tablecloth-bg {
+                background-image: 
+                  linear-gradient(90deg, rgba(200, 0, 0, 0.05) 50%, transparent 50%),
+                  linear-gradient(rgba(200, 0, 0, 0.05) 50%, transparent 50%);
+                background-size: 40px 40px;
+              }
+            `}</style>
+            <div className="bg-[#fffdf0] p-[5vh] rounded-2xl shadow-2xl text-center border-[1vh] border-amber-900 w-[80vw] max-w-[1000px]">
+              <ChefHat className="w-[15vh] h-[15vh] mx-auto mb-[3vh] text-amber-800" strokeWidth={1.5} />
+              <h1 className="text-[7vh] font-bold text-amber-900 mb-[2vh] tracking-tight uppercase leading-none" style={{fontFamily: 'serif'}}>Lunch Mastermind</h1>
+              <div className="w-[30%] h-[1vh] bg-red-600 mx-auto mb-[3vh]"></div>
+              <p className="text-amber-800/80 mb-[6vh] text-[3vh] italic">Place every item in its correct spot! Correct items lock in. Wrong items leave a paint splat.</p>
+              
+              <div className="flex gap-[2vw] justify-center">
+                <button onClick={() => startGame('Easy')} className="px-[3vw] py-[2vh] bg-green-600 hover:bg-green-700 text-white font-bold text-[4vh] rounded-2xl shadow-xl transform hover:scale-105 transition-all border-b-[1vh] border-green-800 flex-1">
+                  EASY<br/><span className="text-[2vh] opacity-80 mt-1 block">3 Orders</span>
+                </button>
+                <button onClick={() => startGame('Average')} className="px-[3vw] py-[2vh] bg-yellow-500 hover:bg-yellow-600 text-white font-bold text-[4vh] rounded-2xl shadow-xl transform hover:scale-105 transition-all border-b-[1vh] border-yellow-700 flex-1">
+                  AVERAGE<br/><span className="text-[2vh] opacity-80 mt-1 block">4 Orders</span>
+                </button>
+                <button onClick={() => startGame('Hard')} className="px-[3vw] py-[2vh] bg-red-600 hover:bg-red-700 text-white font-bold text-[4vh] rounded-2xl shadow-xl transform hover:scale-105 transition-all border-b-[1vh] border-red-800 flex-1">
+                  HARD<br/><span className="text-[2vh] opacity-80 mt-1 block">6 Orders</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const currentConfig = DIFFICULTIES[difficulty];
+
+      const slotClass = difficulty === 'Hard' 
+        ? 'w-[14vw] max-w-[22vh] min-w-[60px] aspect-square' 
+        : 'w-[18vw] max-w-[28vh] min-w-[80px] aspect-square';
+        
+      const slotTextSize = difficulty === 'Hard' ? 'text-[1.8vh]' : 'text-[2.2vh]';
+      
+      const shelfItemClass = difficulty === 'Hard'
+        ? 'w-[12vw] max-w-[18vh] min-w-[50px] aspect-[4/5]'
+        : 'w-[15vw] max-w-[22vh] min-w-[70px] aspect-[4/5]';
+        
+      const shelfTextSize = difficulty === 'Hard' ? 'text-[1.5vh]' : 'text-[1.8vh]';
+
+      return (
+        <div className="h-screen w-screen overflow-hidden flex flex-col font-sans select-none tablecloth-bg" style={{ backgroundColor: '#fdfbf7' }}>
+          <style>{`
+            .tablecloth-bg {
+              background-image: 
+                linear-gradient(90deg, rgba(200, 0, 0, 0.04) 50%, transparent 50%),
+                linear-gradient(rgba(200, 0, 0, 0.04) 50%, transparent 50%);
+              background-size: 6vh 6vh;
+            }
+            @keyframes shake {
+              0%, 100% { transform: translateX(0); }
+              25% { transform: translateX(-5px) rotate(-3deg); }
+              50% { transform: translateX(5px) rotate(3deg); }
+              75% { transform: translateX(-5px) rotate(-3deg); }
+            }
+            .animate-shake {
+              animation: shake 0.4s ease-in-out;
+            }
+          `}</style>
+
+          {/* Top Header Bar */}
+          <header className="bg-red-700 text-white px-[2vw] h-[8vh] flex justify-between items-center shadow-lg border-b-[0.5vh] border-red-900 shrink-0">
+            <div className="flex items-center gap-[2vw]">
+              <button onClick={() => setAppState('menu')} className="hover:bg-red-800 p-[1vh] rounded-xl transition-colors shadow-sm" title="Back to Menu">
+                <Home className="w-[4vh] h-[4vh]" />
+              </button>
+              <div className="text-[3vh] font-bold tracking-widest uppercase flex items-center gap-[1vw]">
+                <Utensils className="w-[3vh] h-[3vh] opacity-70" /> {difficulty} Menu
+              </div>
+            </div>
+            <div className="flex items-center gap-[1vw] text-[2.5vh] font-semibold bg-red-800 px-[1.5vw] py-[0.5vh] rounded-full shadow-inner">
+              <span>{lives} Lives</span>
+              <div className="flex ml-[1vw] gap-[0.2vw]">
+                {Array.from({ length: MAX_LIVES }).map((_, i) => (
+                  <Heart 
+                    key={i} 
+                    className={`w-[3vh] h-[3vh] ${i < lives ? 'fill-white text-white' : 'fill-red-900 text-red-900'}`} 
+                  />
+                ))}
+              </div>
+            </div>
+          </header>
+
+          {/* Main Content Area */}
+          <main className="flex-1 flex flex-row p-[2vh] gap-[2vw] w-full h-[92vh] overflow-hidden">
+            
+            {/* Left Side: Play Area */}
+            <div className="flex-1 flex flex-col justify-between h-full min-w-0">
+              
+              {/* Prompt Section */}
+              <div className="flex items-center gap-[2vw] mb-[2vh] bg-white/90 p-[2vh] rounded-[3vh] shadow-md backdrop-blur-sm border-[0.4vh] border-white shrink-0">
+                <div className="bg-red-100 rounded-full p-[1.5vh] shadow-inner shrink-0">
+                  <User className="w-[7vh] h-[7vh] text-red-800" strokeWidth={2} />
+                </div>
+                <h1 className="text-[4.5vh] font-bold text-red-900 tracking-tight leading-tight" style={{fontFamily: 'serif'}}>
+                  What do I want for lunch? Guess it! <span className="text-[3.5vh] opacity-70 inline ml-[1vw]">(猜猜看！)</span>
+                </h1>
+              </div>
+
+              {/* Current Guess Slots */}
+              <div className="flex justify-center items-center gap-[2vw] flex-1 w-full min-h-0 mb-[2vh]">
+                {currentGuess.map((item, index) => (
+                  <div key={index} className="flex flex-col items-center">
+                    <div 
+                      onClick={() => handleRemoveGuessItem(index)}
+                      className={`${slotClass} border-[0.8vh] ${lockedSlots[index] ? 'border-green-400' : 'border-stone-300'} rounded-[3vh] flex flex-col items-center justify-center cursor-pointer transition-all hover:-translate-y-2 ${item ? item.color + ' border-transparent shadow-xl' : 'bg-stone-100 border-dashed shadow-inner'} relative overflow-hidden ${shakingSlot === index ? 'animate-shake border-red-500' : ''}`}
+                    >
+                      {/* Splat Graphic for incorrect placements */}
+                      {!item && splats[index] && (
+                        <Splat colorClass={splats[index]} />
+                      )}
+
+                      {/* Item Content (Now using the custom images) */}
+                      {item ? (
+                        <div className="relative z-10 flex flex-col items-center justify-center h-full w-full p-[1vh]">
+                          <img src={item.img} alt={item.name} className="h-[55%] w-auto object-contain drop-shadow-lg mb-[1vh]" draggable="false" />
+                          <span className={`${slotTextSize} font-bold text-center px-[1vw] py-[0.5vh] leading-tight bg-white/90 text-black rounded-lg shadow-sm w-[90%] break-words`}>{item.name}</span>
+                        </div>
+                      ) : null}
+
+                      {/* Locked Checkmark */}
+                      {lockedSlots[index] && (
+                        <div className="absolute top-[1vh] right-[1vh] bg-white rounded-full shadow-lg z-20">
+                          <CheckCircle className="w-[4vh] h-[4vh] text-green-500" />
+                        </div>
+                      )}
+                    </div>
+                    {/* Shadow Under Tray Slot */}
+                    <div className="w-full h-[1.5vh] bg-stone-400 mt-[3vh] rounded-full opacity-60 shadow-inner"></div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Shelves Area (Kitchen Pass) with Buttons Inside */}
+              <div className="bg-amber-800 px-[2vw] py-[1.5vh] rounded-t-[4vh] shadow-2xl shrink-0 flex flex-col border-t-[1vh] border-amber-900 border-x-[1vh]">
+                
+                {/* Kitchen Pass Header & Action Buttons */}
+                <div className="flex justify-between items-center w-full mb-[1vh] px-[1vw]">
+                  <div className="text-amber-400/80 font-bold text-[2.2vh] tracking-widest uppercase">
+                    Kitchen Pass
+                  </div>
+                  
+                  {/* Action Buttons */}
+                  <div className="flex gap-[2vw]">
+                    <button 
+                      onClick={checkGuess}
+                      disabled={currentGuess.includes(null) || gameState !== 'playing'}
+                      className="px-[3vw] py-[1vh] bg-green-50 text-green-700 font-bold text-[2.5vh] border-[0.5vh] border-green-500 rounded-[1.5vh] hover:bg-green-100 active:bg-green-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-md"
+                    >
+                      Serve Order
+                    </button>
+                    <button 
+                      onClick={clearCurrentGuess}
+                      disabled={gameState !== 'playing'}
+                      className="px-[3vw] py-[1vh] bg-red-50 text-red-700 font-bold text-[2.5vh] border-[0.5vh] border-red-500 rounded-[1.5vh] hover:bg-red-100 active:bg-red-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-md"
+                    >
+                      Clear Tray
+                    </button>
+                  </div>
+                </div>
+                
+                {/* Horizontal Shelf */}
+                <div className="flex justify-center items-end border-b-[1.5vh] border-[#d4b48c] pb-[1vh] shadow-[0_2vh_3vh_-1vh_rgba(0,0,0,0.8)] w-full gap-[2vw] px-[1vw] bg-amber-900/40 rounded-t-[2vh] pt-[2vh]">
+                  {currentRoundItems.map(item => {
+                    const isUsed = currentGuess.some(guess => guess && guess.id === item.id);
+                    return (
+                      <button 
+                        key={item.id}
+                        onClick={() => handleShelfItemClick(item)}
+                        disabled={gameState !== 'playing' || isUsed}
+                        className={`${shelfItemClass} ${item.color} rounded-t-[2vh] rounded-b-[1vh] shadow-xl border-[0.4vh] border-white/40 flex flex-col items-center justify-center transition-all ${isUsed ? 'opacity-30 grayscale cursor-not-allowed scale-90' : 'transform hover:scale-110 active:scale-95 hover:shadow-2xl hover:border-white/90'}`}
+                      >
+                        <img src={item.img} alt={item.name} className="h-[50%] w-auto object-contain drop-shadow-xl mb-[0.5vh]" draggable="false" />
+                        <span className={`${shelfTextSize} font-bold mt-[0.5vh] leading-tight text-center px-[0.5vw] py-[0.2vh] bg-white/90 text-black rounded-[0.5vh] shadow-sm w-[90%] break-words`}>{item.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Side: History Panel (Receipt Tickets) */}
+            <div className="w-[30vw] max-w-[450px] min-w-[300px] bg-white border-x-[0.4vh] border-b-[0.4vh] border-gray-300 rounded-b-[2vh] flex flex-col shadow-[0_1.5vh_4vh_rgba(0,0,0,0.15)] h-full shrink-0 relative overflow-hidden">
+              
+              {/* Ticket Rail Design */}
+              <div className="h-[6vh] bg-gradient-to-b from-gray-300 to-gray-400 w-full absolute top-0 left-0 border-b-[0.2vh] border-gray-500 shadow-md z-10 flex items-center justify-around px-[2vw]">
+                <div className="w-[1.5vh] h-[1.5vh] rounded-full bg-gray-500 shadow-inner"></div>
+                <div className="w-[1.5vh] h-[1.5vh] rounded-full bg-gray-500 shadow-inner"></div>
+                <div className="w-[1.5vh] h-[1.5vh] rounded-full bg-gray-500 shadow-inner"></div>
+                <div className="w-[1.5vh] h-[1.5vh] rounded-full bg-gray-500 shadow-inner"></div>
+                <div className="w-[1.5vh] h-[1.5vh] rounded-full bg-gray-500 shadow-inner"></div>
+              </div>
+
+              <div className="bg-gray-100 text-gray-700 font-bold text-center py-[2vh] border-b-[0.4vh] border-dashed border-gray-300 mt-[6vh] uppercase tracking-[0.2em] text-[2vh]">
+                Order Tickets
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-[2vh] flex flex-col gap-[2vh] bg-[#faf9f6]">
+                {history.map((turn, i) => (
+                  <div key={i} className="flex items-center justify-between bg-white p-[1.5vh] rounded-[1vh] border-[0.2vh] border-gray-200 shadow-md relative overflow-hidden">
+                    {/* Torn paper edge effect */}
+                    <div className="absolute left-0 top-0 bottom-0 w-[0.5vw] bg-gray-200 border-r-[0.2vh] border-dashed border-gray-300"></div>
+                    
+                    {/* Guessed Items (Images) */}
+                    <div className="flex gap-[0.5vw] flex-wrap flex-1 pl-[1.5vw]">
+                      {turn.guess.map((item, j) => (
+                        <div key={j} className={`w-[5vh] h-[5vh] ${item.color} rounded-[0.5vh] flex items-center justify-center p-[0.5vh] shadow-sm border border-black/10`} title={item.name}>
+                          <img src={item.img} alt={item.name} className="w-full h-full object-contain" draggable="false" />
+                        </div>
+                      ))}
+                    </div>
+                    
+                    {/* Feedback Dots */}
+                    <div className="flex flex-wrap gap-[0.5vw] w-[6vw] justify-end shrink-0">
+                      {Array.from({ length: turn.exact }).map((_, j) => (
+                        <div key={`exact-${j}`} className="w-[2vh] h-[2vh] rounded-full bg-green-500 shadow-sm border-[0.2vh] border-green-700" title="Right item, right place"></div>
+                      ))}
+                      {Array.from({ length: turn.partial }).map((_, j) => (
+                        <div key={`partial-${j}`} className="w-[2vh] h-[2vh] rounded-full bg-yellow-400 shadow-sm border-[0.2vh] border-yellow-600" title="Right item, wrong place"></div>
+                      ))}
+                      {Array.from({ length: currentConfig.length - turn.exact - turn.partial }).map((_, j) => (
+                        <div key={`wrong-${j}`} className="w-[2vh] h-[2vh] rounded-full bg-gray-300 shadow-inner border-[0.2vh] border-gray-400" title="Wrong item"></div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                
+                {history.length === 0 && (
+                  <div className="text-gray-400 text-center text-[2.5vh] mt-[5vh] italic" style={{fontFamily: 'serif'}}>
+                    No tickets yet.<br/><br/>Waiting for orders...
+                  </div>
+                )}
+                
+                {/* Game Over Messages */}
+                {gameState !== 'playing' && (
+                  <div className="mt-[1vh] p-[1.5vh] rounded-[1vh] bg-white border-[0.4vh] border-dashed shadow-md">
+                    {gameState === 'won' ? (
+                      <div className="text-green-700 text-center">
+                        <CheckCircle className="w-[5vh] h-[5vh] mx-auto mb-[1vh]" />
+                        <h2 className="font-bold text-[2vh] uppercase tracking-[0.2em]">Order Served!</h2>
+                      </div>
+                    ) : (
+                      <div className="text-red-700 text-center">
+                        <h2 className="font-bold text-[2vh] mb-[1vh] uppercase tracking-[0.2em] border-b-[0.2vh] border-red-200 pb-[0.8vh]">Out of lives!</h2>
+                        <p className="text-[1.4vh] text-gray-500 mb-[0.8vh] uppercase tracking-widest font-bold">Correct Order:</p>
+                        <div className="flex justify-center flex-wrap gap-[0.5vw]">
+                          {secretCode.map((item, i) => (
+                            <div key={i} className={`w-[3.5vh] h-[3.5vh] ${item.color} rounded-[0.5vh] flex items-center justify-center p-[0.3vh] shadow-sm border border-black/10`} title={item.name}>
+                              <img src={item.img} alt={item.name} className="w-full h-full object-contain" draggable="false" />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    
+                    <button 
+                      onClick={() => startGame(difficulty)}
+                      className="mt-[2vh] flex items-center justify-center gap-[0.5vw] w-full py-[1.2vh] bg-gray-800 text-white font-bold rounded-[1vh] hover:bg-black uppercase tracking-widest text-[1.5vh] transition-colors shadow-lg"
+                    >
+                      <RefreshCw className="w-[1.8vh] h-[1.8vh]" /> Next Customer
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </main>
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
